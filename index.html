@@ -1,0 +1,292 @@
+<!doctype html>
+
+<html lang="ar">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>محاكاة واجهة "هاكر" — مع عد تنازلي وكشف (معدلة)</title>
+<style>
+  :root{--bg:#040507;--panel:#071017;--accent:#33ff88;--muted:#8fb0a0;--danger:#ff4d4d;--glass: rgba(255,255,255,0.03)}
+  html,body{height:100%;margin:0;font-family:"Courier New", Courier, monospace;background:linear-gradient(180deg,var(--bg), #00121a);color:var(--accent);direction:rtl}
+  .header{
+    position:fixed;inset:12px 12px auto 12px;background:rgba(0,0,0,0.35);
+    backdrop-filter: blur(6px);border:1px solid rgba(51,255,136,0.06);
+    padding:10px;border-radius:10px;color:var(--muted);z-index:60;display:flex;gap:12px;align-items:center;justify-content:space-between;
+  }
+  .disclaimer{font-size:14px}
+  .term-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 14px}
+  .terminal{width:min(1200px,96%);height:clamp(420px,70vh,84vh);background:linear-gradient(180deg, rgba(0,0,0,0.55), rgba(0,0,0,0.28));
+    border-radius:14px;padding:18px 18px 14px 18px;box-shadow: 0 14px 50px rgba(0,0,0,0.75);border:1px solid rgba(0,255,120,0.05);
+    position:relative;overflow:hidden;display:flex;flex-direction:column}
+  .title-bar{height:22px;display:flex;gap:8px;align-items:center;margin-bottom:8px}
+  .dot{width:12px;height:12px;border-radius:50%;background:#ff5f57;box-shadow:0 0 8px rgba(255,95,87,0.25)}
+  .dot.yellow{background:#ffbd2e}
+  .dot.green{background:#28c840}
+  .screen{background:transparent;color:var(--accent);flex:1;overflow:auto;padding-right:10px;font-size:clamp(12px,1.25vw,16px);line-height:1.35;white-space:pre-wrap}
+  .overlay-msg{position:absolute;right:18px;bottom:18px;background:rgba(0,0,0,0.45);padding:8px 10px;border-radius:8px;color:var(--muted);font-size:13px;border:1px solid var(--glass);z-index:40}
+  .breach-box{
+    position:fixed;top:84px;left:50%;transform:translateX(-50%);z-index:70;
+    background:linear-gradient(90deg, rgba(0,0,0,0.72), rgba(0,0,0,0.55));padding:12px 18px;border-radius:12px;border:1px solid var(--glass);
+    display:flex;align-items:center;gap:14px;box-shadow:0 10px 40px rgba(0,0,0,0.6);
+  }
+  .breach-text{font-size:18px;color:var(--danger);font-weight:800}
+  .countdown{font-size:16px;color:var(--muted)}
+  .reveal{
+    position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:120;
+    background:rgba(0,0,0,0.92);padding:22px 26px;border-radius:12px;border:2px solid rgba(51,255,136,0.06);display:none;
+    text-align:center;color:var(--accent);max-width:92%;backdrop-filter: blur(4px)
+  }
+  .reveal h2{margin:0 0 8px 0;font-size:22px}
+  .reveal p{margin:0;color:var(--muted)}
+  .controls{font-size:13px;opacity:0.95}
+  button{background:transparent;color:var(--muted);border:1px solid rgba(255,255,255,0.04);padding:6px 10px;border-radius:6px;cursor:pointer}
+  button:hover{opacity:0.95}/* skull effect */ .skull{ position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(0.6);font-size:120px;opacity:0;pointer-events:none;filter:drop-shadow(0 8px 24px rgba(0,0,0,0.7));z-index:90 } .skull.show{animation:skullPop 800ms ease forwards} @keyframes skullPop{0%{opacity:0;transform:translate(-50%,-50%) scale(0.2) rotate(-8deg)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.05) rotate(6deg)}100%{opacity:0.12;transform:translate(-50%,-50%) scale(1) rotate(0deg)}}
+
+/* small floating skulls */ .floating-skull{position:absolute;font-size:22px;opacity:0;pointer-events:none} .shake{animation:shake 600ms cubic-bezier(.36,.07,.19,.97) 0s 2} @keyframes shake{10%,90%{transform:translate3d(-1px,0,0)}20%,80%{transform:translate3d(2px,0,0)}30%,50%,70%{transform:translate3d(-4px,0,0)}40%,60%{transform:translate3d(4px,0,0)}}
+
+/* responsive tweaks */ @media (max-width:700px){ .header{padding:8px;border-radius:8px} .breach-box{top:100px;padding:8px 12px} .breach-text{font-size:16px} .overlay-msg{display:none} } </style>
+
+</head>
+<body>
+  <div class="header" role="note" aria-live="polite">
+    <div class="disclaimer">:تتم عمليه القرصنه 53% تم التهكير.</div>
+    <div class="controls">
+      <button id="restart">إعادة تشغيل al hack</button>
+      <label style="margin-left:8px;font-size:13px;color:var(--muted)">
+        <input id="show-matrix" type="checkbox" checked> تأثير المصفوفة
+      </label>
+    </div>
+  </div>  <div class="breach-box" id="breachBox" aria-hidden="false" role="status">
+    <div class="breach-text" id="breachText">تم الاختراق</div>
+    <div class="countdown" id="countdownText">سيتم الكشف خلال <strong id="secsDisplay">5-7</strong> ثانية</div>
+  </div>  <div class="term-wrap">
+    <div class="terminal" id="terminal">
+      <div class="title-bar">
+        <span class="dot"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <div style="margin-left:10px;color:var(--muted);font-size:13px">LocalHost — Console</div>
+      </div>
+      <div class="screen" id="screen" role="log" aria-live="polite"></div>
+      <div class="overlay-msg">تذكير: لا تدخل بيانات حساسة — تجربة بصرية فقط.</div>
+      <canvas id="rain" style="position:absolute;inset:0;pointer-events:none;opacity:0.18"></canvas>
+    </div>
+  </div>  <div class="skull" id="bigSkull">💀</div>  <div class="reveal" id="revealBox" role="dialog" aria-hidden="true">
+    <h2>مفاجأة — كانت مقلبًا!</h2>
+    <p>هذه المحاكاة كانت للتجربة والعرض فقط — لم يحدث أي اختراق حقيقي.</p>
+    <p style="margin-top:10px;color:var(--muted)">لا تستخدم هذا المقلب لإخافة أو خداع الآخرين دون إذنهم.</p>
+    <div style="margin-top:14px"><button id="closeReveal">حسناً</button></div>
+  </div><script>
+/* ====== إعدادات قابلة للتعديل ====== */
+const countdownMin = 1; // أقل زمن عد
+const countdownMax = 1; // أعلى زمن عد
+const revealDelayMs = 3 * 60 * 1000; // بعد كم مللي ثانية تظهر نافذة الكشف (هنا 1 دقائق)
+const typingDelayMin = 1; // أقل تأخير حرف (ms)
+const typingDelayMax = 1; // أعلى تأخير حرف (ms)
+
+/* ====== سكربتات أكثر وكثيرة مع أحداث مشغلة لمؤثرات ====== */
+const scriptLines = [
+  "[system] تهيئة وحدات الشبكة...",
+  "[system] استعلام DNS... localhost => 127.0.0.1",
+  "[net] فتح منافذ: 22,80,443,3030...",
+  "[scan] فحص الحزم الوهمية (simulation)...",
+  "[probe] الردود: ACK, SYN, RST...",
+  "[access] محاولة الاتصال بالبوابة... تم",
+  "[auth] محاولة تجاوز الجدار الناري... تم (محاكاة)",
+  "[payload] مولد الحمولة المرئية: init",
+  "[payload] تحميل وحدات التأثير: matrix, skullburst, screen-shake",
+  ">> استرجاع سجلات...",
+  ">> قراءة: 'welcome_user.txt' : مرحبا بك — هذا مجرد عرض",
+  "[io] كتابة: /tmp/session.log (500KB) ...",
+  "[io] أخذ لقطة شاشة (محاكاة) — حفظ إلى /var/tmp/dump.png",
+  "[alert] رصد نشاط غير معتاد: 0xC0FFEE",
+  "[trace] تعقب الحزم إلى: 192.168.0.12 (محاكاة)",
+  "[payload] تشغيل: visual overload sequence",
+  "[matrix] بث أحرف...",
+  "[display] توليد أصوات (معطلة عبر المتصفح) — تفعيل نمط وميض",
+  "[done] إنهاء المهمة — تنظيف...",
+  "[done] انتهى العرض — هذه مجرد محاكاة."
+];
+
+/* ====== منطق الطباعة (طابعة أسرع) مع callback عند الاكتمال ====== */
+const screen = document.getElementById('screen');
+let running = false;
+
+function randChar(){
+  const chars = "01{}[]<>/\\|!@#$%^&*()-_=+abcdefghijklmnopqrstuvwxyz0123456789";
+  return chars[Math.floor(Math.random()*chars.length)];
+}
+
+function randomBetween(a,b){ return Math.floor(Math.random()*(b-a+1))+a; }
+
+function typeLine(line, i=0, doneCallback=()=>{}){
+  running = true;
+  const container = document.createElement('div');
+  screen.appendChild(container);
+  function step(){
+    if(i <= line.length){
+      const typed = line.slice(0,i);
+      let flicker = "";
+      for(let k=0;k<3;k++) flicker += randChar(); // أقل فليكِر ليكون أنظف
+      container.textContent = typed + flicker;
+      i++;
+      const delay = randomBetween(typingDelayMin, typingDelayMax) + Math.random()*8;
+      setTimeout(step, delay);
+    } else {
+      container.textContent = line;
+      setTimeout(doneCallback, 80 + Math.random()*220);
+    }
+    screen.scrollTop = screen.scrollHeight;
+  }
+  step();
+}
+
+function runScript(lines, finishedCallback=()=>{}){
+  screen.innerHTML = "";
+  let idx = 0;
+  function next(){
+    if(idx >= lines.length){ running = false; finishedCallback(); return; }
+    // trigger small effects on specific tokens
+    const current = lines[idx];
+    typeLine(current,0, ()=>{ idx++; // trigger short effects based on line content
+      if(current.includes('[payload]')) { triggerSkullShort(); startScreenShake(550); }
+      if(current.includes('[matrix]')) { burstFloatingSkulls(6); }
+      if(current.includes('[alert]')) { burstFloatingSkulls(10); startScreenShake(450); }
+      next();
+    });
+  }
+  next();
+}
+
+/* ====== عد تنازلي عشوائي بين min و max مع عرض أولي 5-7 ====== */
+const breachBox = document.getElementById('breachBox');
+const secsDisplay = document.getElementById('secsDisplay');
+const revealBox = document.getElementById('revealBox');
+const closeReveal = document.getElementById('closeReveal');
+const bigSkull = document.getElementById('bigSkull');
+
+function startBreachSequence(){
+  // أظهر صندوق الاختراق فوراً مع النص 5-7
+  breachBox.style.display = 'flex';
+  secsDisplay.textContent = `${countdownMin}-${countdownMax}`;
+  // حدد عدًا فعليًا
+  let remaining = randomBetween(countdownMin, countdownMax);
+  const interval = setInterval(()=>{
+    remaining--;
+    if(remaining < 0) remaining = 0;
+    secsDisplay.textContent = remaining;
+    if(remaining <= 0){
+      clearInterval(interval);
+      breachBox.style.display = 'none';
+      // مباشرة بعد العد نبدأ طباعة الأكواد
+      runScript(scriptLines, ()=>{
+        // بعد انتهاء الطباعة: ننتظر revealDelayMs ثم نظهر شاشة الكشف
+        setTimeout(()=>{
+          revealBox.style.display = 'block';
+          revealBox.setAttribute('aria-hidden','false');
+        }, revealDelayMs);
+      });
+    }
+  }, 1000);
+}
+
+/* زر إغلاق الكشف */
+closeReveal.addEventListener('click', ()=>{
+  revealBox.style.display = 'none';
+  revealBox.setAttribute('aria-hidden','true');
+});
+
+/* زر إعادة التشغيل */
+document.getElementById('restart').addEventListener('click', ()=>{
+  // إعادة تشغيل: أوقف أي أنيميشن شغّال وأعد الضبط
+  cancelAllEffects();
+  runScript([]); // صفّي الشاشة
+  startBreachSequence();
+});
+
+/* ====== تأثير الماتريكس باستخدام كانفاس (مضخم) ====== */
+const canvas = document.getElementById('rain');
+const ctx = canvas.getContext('2d');
+let matrixAnimation;
+function resizeCanvas(){
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * devicePixelRatio;
+  canvas.height = rect.height * devicePixelRatio;
+  canvas.style.width = rect.width + 'px';
+  canvas.style.height = rect.height + 'px';
+  ctx.scale(devicePixelRatio, devicePixelRatio);
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+function startRain(){
+  if(!document.getElementById('show-matrix').checked) return;
+  cancelAnimationFrame(matrixAnimation);
+  const cols = Math.max(20, Math.floor(canvas.width/ (14*devicePixelRatio)));
+  const drops = Array(cols).fill(1);
+  function draw(){
+    ctx.fillStyle = 'rgba(0,0,0,0.06)';
+    ctx.fillRect(0,0,canvas.width/devicePixelRatio,canvas.height/devicePixelRatio);
+    ctx.fillStyle = 'rgba(51,255,136,0.14)';
+    ctx.font = '12px monospace';
+    for(let i=0;i<cols;i++){
+      const text = String.fromCharCode(0x30A0 + Math.random()*97);
+      ctx.fillText(text, i*14, drops[i]*14);
+      if(drops[i]*14 > canvas.height/devicePixelRatio && Math.random()>0.975) drops[i]=0;
+      drops[i]++;
+    }
+    matrixAnimation = requestAnimationFrame(draw);
+  }
+  draw();
+}
+
+document.getElementById('show-matrix').addEventListener('change',(e)=>{
+  if(e.target.checked) startRain();
+  else { cancelAnimationFrame(matrixAnimation); ctx.clearRect(0,0,canvas.width,canvas.height); }
+});
+startRain();
+
+/* ====== مؤثرات جماجم عائمة ونافذة كبيرة تظهر أحيانا ====== */
+function burstFloatingSkulls(count=5){
+  for(let i=0;i<count;i++){
+    const s = document.createElement('div');
+    s.className = 'floating-skull';
+    s.textContent = '💀';
+    const size = Math.floor(Math.random()*22)+18;
+    s.style.fontSize = size + 'px';
+    s.style.left = (20 + Math.random()*60) + '%';
+    s.style.top = (10 + Math.random()*70) + '%';
+    s.style.opacity = 0;
+    document.body.appendChild(s);
+    // animate
+    setTimeout(()=>{ s.style.transition = 'transform 1200ms ease, opacity 1200ms ease'; s.style.opacity = 0.9; s.style.transform = 'translateY(-40px) rotate(' + (Math.random()*40-20) + 'deg) scale(1.1)'; }, 50 + i*60);
+    setTimeout(()=>{ s.style.opacity = 0; }, 1400 + i*80);
+    setTimeout(()=>{ try{ document.body.removeChild(s);}catch(e){} }, 2200 + i*80);
+  }
+}
+
+function triggerSkullShort(){
+  bigSkull.classList.remove('show');
+  void bigSkull.offsetWidth;
+  bigSkull.classList.add('show');
+}
+
+let shakeTimeout;
+function startScreenShake(duration=600){
+  const term = document.querySelector('.terminal');
+  term.classList.add('shake');
+  clearTimeout(shakeTimeout);
+  shakeTimeout = setTimeout(()=> term.classList.remove('shake'), duration);
+}
+
+function cancelAllEffects(){
+  bigSkull.classList.remove('show');
+  document.querySelectorAll('.floating-skull').forEach(n=>n.remove());
+  cancelAnimationFrame(matrixAnimation);
+}
+
+/* تشغيل تلقائي عند التحميل */
+window.addEventListener('load', ()=>{
+  startBreachSequence();
+});
+
+</script></body>
+</html>
